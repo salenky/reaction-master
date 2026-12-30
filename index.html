@@ -1,0 +1,412 @@
+
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reaction Master</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #0c1018;
+  color: #ffffff;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+}
+
+header {
+  padding: 25px;
+  text-align: center;
+  border-bottom: 1px solid #252c39;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: 3px;
+}
+
+header p {
+  color: #8993a5;
+  margin-bottom: 0;
+}
+
+main {
+  max-width: 1000px;
+  margin: auto;
+  padding: 25px;
+}
+
+.connection {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  background: #171e2b;
+  padding: 18px;
+  border-radius: 12px;
+  margin-bottom: 25px;
+  flex-wrap: wrap;
+}
+
+#status {
+  color: #ffcc45;
+}
+
+button {
+  background: #3985ff;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 20px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #2568d5;
+}
+
+.hero {
+  background: #171e2b;
+  padding: 35px 20px;
+  border-radius: 15px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.hero small {
+  color: #9aa5b7;
+  letter-spacing: 2px;
+}
+
+#mainStatus {
+  font-size: 30px;
+  margin: 15px 0;
+  color: #ffffff;
+}
+
+#round {
+  color: #9aa5b7;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.stat {
+  background: #171e2b;
+  padding: 22px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.stat h3 {
+  color: #8993a5;
+  font-size: 13px;
+  margin-top: 0;
+}
+
+.stat strong {
+  font-size: 26px;
+}
+
+.rounds {
+  background: #171e2b;
+  padding: 22px;
+  border-radius: 12px;
+}
+
+.rounds h2 {
+  margin-top: 0;
+  font-size: 20px;
+}
+
+.round {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 5px;
+  border-bottom: 1px solid #2a3240;
+}
+
+.round:last-child {
+  border-bottom: none;
+}
+
+.round span:first-child {
+  color: #aab4c4;
+}
+
+.time {
+  font-weight: bold;
+  color: #54d99a;
+}
+
+.footer {
+  text-align: center;
+  color: #687487;
+  padding: 30px;
+  font-size: 12px;
+}
+
+@media(max-width:600px) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+
+  header h1 {
+    font-size: 23px;
+  }
+
+  main {
+    padding: 15px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>REACTION MASTER</h1>
+  <p>Test your reaction speed</p>
+</header>
+
+<main>
+
+  <div class="connection">
+    <div>
+      <strong>Bluetooth</strong>
+      <div id="status">Niet verbonden</div>
+    </div>
+
+    <button id="connect">Verbinden met ESP32</button>
+  </div>
+
+  <section class="hero">
+    <small>HUIDIGE SPELSTATUS</small>
+    <div id="mainStatus">Wachten op verbinding</div>
+    <div id="round">Ronde 0 / 5</div>
+  </section>
+
+  <section class="stats">
+
+    <div class="stat">
+      <h3>LAATSTE REACTIETIJD</h3>
+      <strong id="last">--</strong>
+    </div>
+
+    <div class="stat">
+      <h3>GEMIDDELDE</h3>
+      <strong id="average">--</strong>
+    </div>
+
+    <div class="stat">
+      <h3>BESTE TIJD</h3>
+      <strong id="best">--</strong>
+    </div>
+
+  </section>
+
+  <section class="rounds">
+    <h2>Resultaten per ronde</h2>
+
+    <div id="roundList">
+      <div class="round">
+        <span>Ronde 1</span>
+        <span class="time">--</span>
+      </div>
+      <div class="round">
+        <span>Ronde 2</span>
+        <span class="time">--</span>
+      </div>
+      <div class="round">
+        <span>Ronde 3</span>
+        <span class="time">--</span>
+      </div>
+      <div class="round">
+        <span>Ronde 4</span>
+        <span class="time">--</span>
+      </div>
+      <div class="round">
+        <span>Ronde 5</span>
+        <span class="time">--</span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="footer">
+  REACTION MASTER · ESP32-S3
+</div>
+
+<script>
+
+const SERVICE_UUID =
+"12345678-1234-1234-1234-123456789000";
+
+const TX_UUID =
+"12345678-1234-1234-1234-123456789001";
+
+let device;
+let characteristic;
+
+let results = [null, null, null, null, null];
+
+const statusText = document.getElementById("status");
+const mainStatus = document.getElementById("mainStatus");
+
+function formatTime(value) {
+  if (!value || value <= 0) return "--";
+  return value + " ms";
+}
+
+function showResults() {
+  const list = document.getElementById("roundList");
+
+  list.innerHTML = "";
+
+  results.forEach((value, index) => {
+    const row = document.createElement("div");
+    row.className = "round";
+
+    const label = document.createElement("span");
+    label.textContent = "Ronde " + (index + 1);
+
+    const time = document.createElement("span");
+    time.className = "time";
+    time.textContent = formatTime(value);
+
+    row.appendChild(label);
+    row.appendChild(time);
+
+    list.appendChild(row);
+  });
+}
+
+function updateStatus(data) {
+
+  document.getElementById("round").textContent =
+    "Ronde " + data.round + " / " + data.total;
+
+  document.getElementById("last").textContent =
+    formatTime(data.last);
+
+  document.getElementById("average").textContent =
+    formatTime(data.average);
+
+  document.getElementById("best").textContent =
+    formatTime(data.best);
+
+  const names = {
+    IDLE: "Klaar om te starten",
+    WAITING: "Wachten op groen...",
+    GO: "REAGEER NU!",
+    RESULT: "Resultaat geregistreerd",
+    FALSE_START: "Valse start!",
+    FINISHED: "Spel afgelopen!"
+  };
+
+  mainStatus.textContent =
+    names[data.state] || data.state;
+
+  if (data.state === "IDLE" && data.round === 0) {
+    results = [null, null, null, null, null];
+  }
+
+  // De ESP32 verhoogt round na elke geldige reactie.
+  // Daarom hoort de laatste reactietijd bij round - 1.
+  if (
+    data.last > 0 &&
+    data.round > 0 &&
+    data.round <= 5
+  ) {
+    results[data.round - 1] = data.last;
+  }
+
+  showResults();
+}
+
+async function connectBluetooth() {
+
+  try {
+    statusText.textContent = "Bluetooth zoeken...";
+
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ name: "ReactionMaster" }],
+      optionalServices: [SERVICE_UUID]
+    });
+
+    device.addEventListener(
+      "gattserverdisconnected",
+      () => {
+        statusText.textContent = "Verbinding verbroken";
+        mainStatus.textContent = "Niet verbonden";
+      }
+    );
+
+    const server = await device.gatt.connect();
+
+    statusText.textContent = "Bluetooth verbonden";
+
+    const service =
+      await server.getPrimaryService(SERVICE_UUID);
+
+    characteristic =
+      await service.getCharacteristic(TX_UUID);
+
+    await characteristic.startNotifications();
+
+    characteristic.addEventListener(
+      "characteristicvaluechanged",
+      event => {
+        try {
+          const value = new TextDecoder().decode(
+            event.target.value
+          );
+
+          const data = JSON.parse(value);
+          updateStatus(data);
+
+        } catch (error) {
+          console.error("Ongeldige gegevens:", error);
+        }
+      }
+    );
+
+    // Lees ook de huidige status onmiddellijk uit.
+    const initialValue = await characteristic.readValue();
+    const initialText = new TextDecoder().decode(initialValue);
+
+    updateStatus(JSON.parse(initialText));
+
+    statusText.textContent =
+      "Verbonden met " + device.name;
+
+  } catch (error) {
+
+    statusText.textContent =
+      "Fout: " + error.message;
+
+    console.error(error);
+  }
+}
+
+document.getElementById("connect").addEventListener(
+  "click",
+  connectBluetooth
+);
+
+</script>
+
+</body>
+</html>
